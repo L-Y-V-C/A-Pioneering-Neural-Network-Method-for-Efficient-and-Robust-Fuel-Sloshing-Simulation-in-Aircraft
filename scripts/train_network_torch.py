@@ -45,6 +45,11 @@ def main():
     parser.add_argument("--batch_size", type=int, default=None,
                         help="Override de batch_size (código: 2; paper: 16). Al retomar desde un checkpoint, "
                              "el lr sigue el calendario original (se restauran optimizer y scheduler)")
+    parser.add_argument("--base_lr", type=float, default=None,
+                        help="Override del lr base (código: 0.001; paper: 0.002)")
+    parser.add_argument("--lr_halve_at", type=str, default=None,
+                        help="Calendario tipo paper: lista de pasos separados por coma donde el lr se divide entre 2 "
+                             "(paper: 10000,20000,30000,40000). Sin este flag se usa el calendario del código")
     if len(sys.argv) == 1:
         parser.print_help(sys.stderr)
         sys.exit(1)
@@ -54,6 +59,8 @@ def main():
         train_params = train_params._replace(max_iter=args.max_iter)
     if args.batch_size is not None:
         train_params = train_params._replace(batch_size=args.batch_size)
+    if args.base_lr is not None:
+        train_params = train_params._replace(base_lr=args.base_lr)
     print('train_params:', train_params, flush=True)
 
     with open(args.cfg, 'r') as f:
@@ -112,6 +119,11 @@ def main():
         0.125,
         0.125 * 0.5
     ]
+    if args.lr_halve_at:
+        # calendario del paper DualFluidNet: lr inicial base_lr, se divide entre 2 en cada paso indicado
+        boundaries = [int(s) for s in args.lr_halve_at.split(',')]
+        lr_values = [0.5 ** i for i in range(len(boundaries) + 1)]
+    print('lr schedule: boundaries', boundaries, 'factors', lr_values, flush=True)
 
     def lrfactor_fn(x):
         factor = lr_values[0]
